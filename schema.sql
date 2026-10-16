@@ -1,7 +1,7 @@
 -- ============================================================================
 -- DENTAL CLINIC DATABASE - SCHEMA TỔNG HỢP
 -- Tự động sinh từ 22 file SQL theo thứ tự dependency (Level 0 → 6)
--- Ngày cập nhật: 2026-10-08
+-- Ngày cập nhật: 2026-10-16
 -- ============================================================================
 
 -- ============================================================================
@@ -20,7 +20,6 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-
 
 -- ============================================================================
 -- 01. TÀI KHOẢN (Level 0 - Bảng gốc)
@@ -47,7 +46,6 @@ CREATE TRIGGER trg_tai_khoan_updated_at
     BEFORE UPDATE ON tai_khoan
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
 
-
 -- ============================================================================
 -- 02. DỊCH VỤ (Level 0 - Bảng gốc)
 -- Luồng chính: Danh mục dịch vụ nha khoa để đặt lịch hẹn
@@ -73,9 +71,9 @@ CREATE TRIGGER trg_dich_vu_updated_at
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
 
 -- ============================================================================
--- 03. SẢN PHẨM (Level 0 - Bảng gốc)
--- Lưu theo dạng bảng variant đơn (chỉ lưu 1 bảng chứa thông tin chi tiết)
--- Luồng phụ: Quản lý kho vật tư, dụng cụ
+-- 03. Sáº¢N PHáº¨M (Level 0 - Báº£ng gá»‘c)
+-- LÆ°u theo dáº¡ng báº£ng variant Ä‘Æ¡n (chá»‰ lÆ°u 1 báº£ng chá»©a thÃ´ng tin chi tiáº¿t)
+-- Luá»“ng phá»¥: Quáº£n lÃ½ kho váº­t tÆ°, dá»¥ng cá»¥
 -- ============================================================================
 
 DROP TABLE IF EXISTS san_pham CASCADE;
@@ -91,8 +89,8 @@ CREATE TABLE san_pham (
     so_luong_ton       INTEGER NOT NULL DEFAULT 0
                        CHECK (so_luong_ton >= 0),
     muc_ton_toi_thieu  INTEGER NOT NULL DEFAULT 0,
-    thuong_hieu        VARCHAR(100),
-    xuat_xu            VARCHAR(100),
+    dich_vu_id         UUID
+                       REFERENCES dich_vu(id) ON DELETE SET NULL ON UPDATE CASCADE,
     mo_ta              TEXT,
     trang_thai         VARCHAR(20) NOT NULL DEFAULT 'hoat_dong'
                        CHECK (trang_thai IN ('hoat_dong', 'ngung_hoat_dong')),
@@ -103,7 +101,6 @@ CREATE TABLE san_pham (
 CREATE TRIGGER trg_san_pham_updated_at
     BEFORE UPDATE ON san_pham
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 04. PHÁC ĐỒ MẪU (Level 0 - Bảng gốc)
@@ -126,7 +123,6 @@ CREATE TABLE phac_do_mau (
 CREATE TRIGGER trg_phac_do_mau_updated_at
     BEFORE UPDATE ON phac_do_mau
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 05. KHUYẾN MÃI / VOUCHER (Level 0)
@@ -157,7 +153,6 @@ CREATE TRIGGER trg_khuyen_mai_updated_at
     BEFORE UPDATE ON khuyen_mai
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
 
-
 -- ============================================================================
 -- 06. PHÒNG ĐIỀU TRỊ (Level 0 - Bảng gốc, không còn phụ thuộc phong_kham)
 -- Luồng chính: Phòng khám bệnh - cần trước khi tạo ca làm việc
@@ -179,7 +174,6 @@ CREATE TABLE phong_dieu_tri (
 CREATE TRIGGER trg_phong_dieu_tri_updated_at
     BEFORE UPDATE ON phong_dieu_tri
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 07. CHI TIẾT DỊCH VỤ (Level 1)
@@ -215,7 +209,7 @@ CREATE TRIGGER trg_chi_tiet_dich_vu_updated_at
 DROP TABLE IF EXISTS benh_nhan CASCADE;
 CREATE TABLE benh_nhan (
     id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tai_khoan_id           UUID NOT NULL UNIQUE
+    tai_khoan_id           UUID UNIQUE
                            REFERENCES tai_khoan(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     ma_benh_nhan           VARCHAR(30) UNIQUE,
     ho_ten                 VARCHAR(150) NOT NULL,
@@ -296,7 +290,7 @@ CREATE TABLE nhan_vien (
     
     -- Trường đặc thù
     chuc_vu      VARCHAR(30) NOT NULL
-                 CHECK (chuc_vu IN ('le_tan', 'ke_toan', 'quan_ly')),
+                 CHECK (chuc_vu IN ('le_tan')),
     trang_thai   VARCHAR(20) NOT NULL DEFAULT 'dang_lam_viec'
                  CHECK (trang_thai IN ('dang_lam_viec', 'nghi_phep', 'nghi_viec')),
                  
@@ -309,33 +303,31 @@ CREATE TRIGGER trg_nhan_vien_updated_at
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
 
 -- ============================================================================
--- 11. CHI TIẾT PHÁC ĐỒ MẪU (Level 1)
--- Luồng phụ: Các bước trong template phác đồ
--- Phụ thuộc: phac_do_mau, dich_vu
+-- 11. GIAI ĐOẠN PHÁC ĐỒ MẪU (Level 1)
+-- Luồng phụ: Các bước giai đoạn trong template phác đồ mẫu
+-- Phụ thuộc: phac_do_mau
 -- ============================================================================
 
-DROP TABLE IF EXISTS chi_tiet_phac_do_mau CASCADE;
-CREATE TABLE chi_tiet_phac_do_mau (
+DROP TABLE IF EXISTS giai_doan_phac_do_mau CASCADE;
+CREATE TABLE giai_doan_phac_do_mau (
     id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     phac_do_mau_id           UUID NOT NULL
                              REFERENCES phac_do_mau(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     buoc_so                  INTEGER NOT NULL,
     ten_giai_doan            VARCHAR(200) NOT NULL,
-    dich_vu_id               UUID
-                             REFERENCES dich_vu(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    ten_dich_vu              VARCHAR(255),
     mo_ta                    TEXT,
     thoi_gian_nghi_giua_buoc VARCHAR(100),
     created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     -- Chống trùng số bước trong cùng phác đồ mẫu
-    CONSTRAINT uq_buoc_so_phac_do_mau UNIQUE (phac_do_mau_id, buoc_so)
+    CONSTRAINT uq_buoc_so_giai_doan_mau UNIQUE (phac_do_mau_id, buoc_so)
 );
 
-CREATE TRIGGER trg_chi_tiet_phac_do_mau_updated_at
-    BEFORE UPDATE ON chi_tiet_phac_do_mau
+CREATE TRIGGER trg_giai_doan_phac_do_mau_updated_at
+    BEFORE UPDATE ON giai_doan_phac_do_mau
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 08b_audit_log.sql (Level 1)
@@ -366,11 +358,6 @@ CREATE TABLE audit_log (
     thoi_diem        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-
-
-
-
-
 -- ============================================================================
 -- 13. CA LÀM VIỆC (Level 2)
 -- Luồng chính: Lịch trực nha sĩ - cần TRƯỚC lịch hẹn (lich_hen FK → ca_lam_viec)
@@ -399,8 +386,8 @@ CREATE TABLE ca_lam_viec (
     CONSTRAINT no_overlap_nha_si_ca EXCLUDE USING gist (
         nha_si_id WITH =,
         tsrange(
-            (ngay || ' ' || gio_bat_dau)::timestamp,
-            (ngay || ' ' || gio_ket_thuc)::timestamp
+            ngay + gio_bat_dau,
+            ngay + gio_ket_thuc
         ) WITH &&
     ) WHERE (trang_thai != 'nghi'),
 
@@ -408,8 +395,8 @@ CREATE TABLE ca_lam_viec (
     CONSTRAINT no_overlap_phong_ca EXCLUDE USING gist (
         phong_dieu_tri_id WITH =,
         tsrange(
-            (ngay || ' ' || gio_bat_dau)::timestamp,
-            (ngay || ' ' || gio_ket_thuc)::timestamp
+            ngay + gio_bat_dau,
+            ngay + gio_ket_thuc
         ) WITH &&
     ) WHERE (trang_thai != 'nghi')
 );
@@ -417,7 +404,6 @@ CREATE TABLE ca_lam_viec (
 CREATE TRIGGER trg_ca_lam_viec_updated_at
     BEFORE UPDATE ON ca_lam_viec
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 14. PHÁC ĐỒ ĐIỀU TRỊ (Level 2)
@@ -479,7 +465,7 @@ CREATE TABLE lich_hen (
     gio_ket_thuc_du_kien TIME NOT NULL,
     trang_thai           VARCHAR(20) NOT NULL DEFAULT 'cho_xac_nhan'
                          CHECK (trang_thai IN (
-                             'cho_xac_nhan', 'da_xac_nhan', 'cho_kham',
+                             'cho_xac_nhan', 'da_xac_nhan',
                              'dang_kham', 'da_kham', 'huy'
                          )),
     ly_do_huy            TEXT,
@@ -494,8 +480,8 @@ CREATE TABLE lich_hen (
     CONSTRAINT no_overlap_lich_hen EXCLUDE USING gist (
         ca_lam_viec_id WITH =,
         tsrange(
-            (ngay_hen || ' ' || gio_hen)::timestamp,
-            (ngay_hen || ' ' || gio_ket_thuc_du_kien)::timestamp
+            ngay_hen + gio_hen,
+            ngay_hen + gio_ket_thuc_du_kien
         ) WITH &&
     ) WHERE (trang_thai != 'huy')
 );
@@ -503,7 +489,6 @@ CREATE TABLE lich_hen (
 CREATE TRIGGER trg_lich_hen_updated_at
     BEFORE UPDATE ON lich_hen
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 16. HỒ SƠ BỆNH ÁN (Level 3)
@@ -532,7 +517,6 @@ CREATE TABLE ho_so_benh_an (
 CREATE TRIGGER trg_ho_so_benh_an_updated_at
     BEFORE UPDATE ON ho_so_benh_an
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 17. HÓA ĐƠN (Level 3)
@@ -626,7 +610,6 @@ CREATE TRIGGER trg_giai_doan_phac_do_updated_at
     BEFORE UPDATE ON giai_doan_phac_do
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
 
-
 -- ============================================================================
 -- 19. DỊCH VỤ ĐIỀU TRỊ (Level 4)
 -- Luồng chính: Bước 4b - Chi tiết dịch vụ đã thực hiện trong buổi khám
@@ -653,7 +636,6 @@ CREATE TABLE dich_vu_dieu_tri (
 CREATE TRIGGER trg_dich_vu_dieu_tri_updated_at
     BEFORE UPDATE ON dich_vu_dieu_tri
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 20. ĐƠN THUỐC (Level 4)
@@ -682,7 +664,6 @@ CREATE TRIGGER trg_don_thuoc_updated_at
     BEFORE UPDATE ON don_thuoc
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
 
-
 -- ============================================================================
 -- 21. VẬT TƯ SỬ DỤNG (Level 4)
 -- Luồng phụ: Ghi nhận vật tư tiêu hao trong buổi điều trị
@@ -708,7 +689,6 @@ CREATE TABLE vat_tu_su_dung (
 CREATE TRIGGER trg_vat_tu_su_dung_updated_at
     BEFORE UPDATE ON vat_tu_su_dung
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
 
 -- ============================================================================
 -- 22. CHI TIẾT ĐƠN THUỐC (Level 5)
@@ -737,9 +717,6 @@ CREATE TABLE chi_tiet_don_thuoc (
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-
 CREATE TRIGGER trg_chi_tiet_don_thuoc_updated_at
     BEFORE UPDATE ON chi_tiet_don_thuoc
     FOR EACH ROW EXECUTE FUNCTION fn_cap_nhat_updated_at();
-
-

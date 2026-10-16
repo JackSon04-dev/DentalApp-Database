@@ -1,0 +1,5 @@
+-- ============================================================================
+-- 12. AUDIT LOG (Level 1) - FILE TRỐNG
+-- Bảng audit_log được hệ thống tự động ghi nhận thông qua Database Triggers.
+-- Dữ liệu sẽ được tự sinh ra khi có các thao tác INSERT / UPDATE / DELETE trên các bảng nghiệp vụ.
+-- ============================================================================
