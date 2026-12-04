@@ -1,28 +1,21 @@
 -- ============================================================================
--- 08b_audit_log.sql (Level 1)
--- Nhật ký kiểm toán (Audit Log)
--- Luồng phụ: Theo dõi các thay đổi quan trọng trong cơ sở dữ liệu
--- Phụ thuộc: tai_khoan
+-- 12. NHẬT KÝ KIỂM TOÁN (Tầng 1 - Hồ sơ đối tượng và chi tiết danh mục)
+-- Ghi nhận lịch sử các biến động dữ liệu trên hệ thống phục vụ truy vết (8 cột)
+-- Phụ thuộc: tai_khoan (tùy chọn)
 -- ============================================================================
 
 DROP TABLE IF EXISTS audit_log CASCADE;
 CREATE TABLE audit_log (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    
-    -- AI thay đổi (Tùy chọn: có thể được ứng dụng truyền vào qua SET LOCAL, ở đây để nullable)
-    nguoi_thuc_hien UUID
-                    REFERENCES tai_khoan(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    
-    -- THAY ĐỔI CÁI GÌ
-    bang_bi_thay_doi VARCHAR(100) NOT NULL,  -- Tên bảng (VD: 'hoa_don')
-    ban_ghi_id       UUID NOT NULL,          -- ID record bị thay đổi
-    hanh_dong        VARCHAR(20) NOT NULL    -- 'INSERT', 'UPDATE', 'DELETE'
-                     CHECK (hanh_dong IN ('INSERT', 'UPDATE', 'DELETE')),
-    
-    -- DỮ LIỆU CŨ / MỚI
-    du_lieu_cu       JSONB,                  -- Snapshot JSON trước khi sửa
-    du_lieu_moi      JSONB,                  -- Snapshot JSON sau khi sửa
-    
-    -- KHI NÀO
-    thoi_diem        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nguoi_thuc_hien  UUID,
+    bang_bi_thay_doi VARCHAR(100) NOT NULL,
+    ban_ghi_id       UUID NOT NULL,
+    hanh_dong        VARCHAR(20) NOT NULL,
+    du_lieu_cu       JSONB,
+    du_lieu_moi      JSONB,
+    thoi_diem        TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_audit_log_tai_khoan
+        FOREIGN KEY (nguoi_thuc_hien) REFERENCES tai_khoan(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
 );
