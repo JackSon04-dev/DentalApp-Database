@@ -78,3 +78,40 @@ psql -U <postgres_user> -d <database_name> -f schema.sql
 ### Cách 2: Khởi tạo bằng Prisma Migrate + Nạp nâng cấp SQL
 1. Dùng [schema.prisma](file:///d:/DentalClinicDB/prisma/schema.prisma) để tạo 25 bảng (`npx prisma migrate dev --name init`).
 2. Chạy [db_upgrade.sql](file:///d:/DentalClinicDB/db_upgrade.sql) để nạp toàn bộ 41 đối tượng nâng cấp.
+
+# Xem danh sách database hiện có
+docker exec pg_crud_app psql -U admin -d postgres -c "\l"
+# Xóa database crud_db (WITH (FORCE) tự ngắt các kết nối đang mở)
+docker exec pg_crud_app psql -U admin -d postgres -c "DROP DATABASE IF EXISTS crud_db WITH (FORCE);"
+# Tạo lại database trống
+docker exec pg_crud_app psql -U admin -d postgres -c "CREATE DATABASE crud_db;"
+
+
+# Copy file từ máy vào bên trong container 
+docker cp schema.sql pg_crud_app:/tmp/schema.sql
+docker cp seed_100k_row.sql pg_crud_app:/tmp/seed.sql
+
+# Chạy file đó trong container bằng psql
+docker exec -it pg_crud_app psql -U admin -d crud_db -v ON_ERROR_STOP=1 -f /tmp/schema.sql
+#docker exec -it pg_crud_app psql -U admin -d crud_db -v ON_ERROR_STOP=1 -f /tmp/seed.sql
+
+# Các câu query test
+a. 10 lịch hẹn mới nhất 
+SELECT lh.ma_lich_hen, bn.ho_ten AS benh_nhan, dv.ten_dich_vu,
+       lh.ngay_hen, lh.gio_hen, lh.trang_thai
+FROM lich_hen lh
+JOIN benh_nhan bn ON bn.id = lh.benh_nhan_id
+JOIN dich_vu dv   ON dv.id = lh.dich_vu_id
+ORDER BY lh.ngay_hen DESC, lh.gio_hen DESC, lh.ma_lich_hen DESC
+LIMIT 10;
+b. Hóa đơn mới
+SELECT ma_hoa_don, phuong_thuc_thanh_toan, so_tien_thanh_toan, ngay_thanh_toan
+FROM hoa_don
+WHERE trang_thai_thanh_toan = 'da_thanh_toan'
+ORDER BY ngay_thanh_toan DESC, ma_hoa_don DESC
+LIMIT 10;
+c. Tổng doanh thu
+SELECT COUNT(*) AS so_hoa_don_da_thu,
+       SUM(so_tien_thanh_toan) AS tong_doanh_thu
+FROM hoa_don
+WHERE trang_thai_thanh_toan = 'da_thanh_toan';
